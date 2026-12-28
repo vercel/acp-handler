@@ -56,37 +56,41 @@ export function createNextCatchAll<C, U, X>(
 		{ params }: { params: Promise<{ segments?: string[] }> },
 	) {
 		const seg = (await params).segments ?? [];
+		const request = req as unknown as Request;
+		// Clone before reading the body: handlers clone again to verify the
+		// signature, and a consumed body can no longer be cloned.
+		const clonedRequest = request.clone();
 
 		// POST /checkout_sessions
 		if (seg.length === 0) {
-			const parsed = await parseJSON<unknown>(req as unknown as Request);
+			const parsed = await parseJSON<unknown>(request);
 			if (!parsed.ok) return parsed.res;
 			const v = validateBody<C>(Schemas.create, parsed.body);
 			if (!v.ok) return v.res;
-			return H.create(req as unknown as Request, v.data);
+			return H.create(clonedRequest, v.data);
 		}
 
 		// POST /checkout_sessions/:id
 		if (seg.length === 1) {
-			const parsed = await parseJSON<unknown>(req as unknown as Request);
+			const parsed = await parseJSON<unknown>(request);
 			if (!parsed.ok) return parsed.res;
 			const v = validateBody<U>(Schemas.update, parsed.body);
 			if (!v.ok) return v.res;
-			return H.update(req as unknown as Request, seg[0], v.data);
+			return H.update(clonedRequest, seg[0], v.data);
 		}
 
 		// POST /checkout_sessions/:id/complete
 		if (seg.length === 2 && seg[1] === "complete") {
-			const parsed = await parseJSON<unknown>(req as unknown as Request);
+			const parsed = await parseJSON<unknown>(request);
 			if (!parsed.ok) return parsed.res;
 			const v = validateBody<X>(Schemas.complete, parsed.body);
 			if (!v.ok) return v.res;
-			return H.complete(req as unknown as Request, seg[0], v.data);
+			return H.complete(clonedRequest, seg[0], v.data);
 		}
 
 		// POST /checkout_sessions/:id/cancel
 		if (seg.length === 2 && seg[1] === "cancel") {
-			return H.cancel(req as unknown as Request, seg[0]);
+			return H.cancel(clonedRequest, seg[0]);
 		}
 
 		return err({
